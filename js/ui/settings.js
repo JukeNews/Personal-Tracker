@@ -213,7 +213,7 @@ export async function openSettings({ ctx, syncStatus, weather, feed, proxySugges
     h('h3', {}, 'Layout'),
     h('p', { class: 'hint' }, 'Arrange the widgets on the Overview tab and on the wallpaper.'),
     h('div', { class: 'inline-actions' },
-      h('button', { class: 'btn small desktop-only', type: 'button', onclick: () => openLayoutEditor({ store, ctx: { store, weather, feed }, profile: 'wallpaper' }) }, 'Edit layouts')));
+      h('button', { class: 'btn small desktop-only', type: 'button', onclick: () => openLayoutEditor({ store, ctx: { store, weather, feed, showBots:ctx.showBots }, profile: 'wallpaper' }) }, 'Edit layouts')));
 
   // -- wallpaper
   const wallpaperBlock = h('section', { class: 'set-block' },

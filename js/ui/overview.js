@@ -5,6 +5,7 @@ import { kubaiIconSvg, currentIconStyle } from './kubai-icons.js';
 import { createWidgetCard } from '../widgets/registry.js';
 import { loadLayout } from '../widgets/store.js';
 import { readingOrder } from '../widgets/layout.js';
+import { visibleLayout } from '../data/bots.js';
 import { openLayoutEditor } from './layout-editor.js';
 import { keyOf, groupByDay } from '../calendar/recurrence.js';
 import { loadHub } from '../data/hub-data.js';
@@ -43,7 +44,7 @@ export function createOverviewView({ store, ctx }) {
     let layout, items = [], events = [], hub = { task: [], expense: [] }, finPrefs = {};
     try{
       [layout, items, events, hub, finPrefs] = await Promise.all([
-        loadLayout(store, p),
+        loadLayout(store, p).then(rows => visibleLayout(rows, ctx.showBots)),
         store.list('items').catch(() => []),
         store.list('events').catch(() => []),
         loadHub(store).catch(() => ({ task: [], expense: [] })),

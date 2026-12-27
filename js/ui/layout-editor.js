@@ -8,6 +8,7 @@ import { moveItem, resizeItem, addItem, removeItem, layoutHeight, snapDelta, sam
 import { boundsFor, loadLayout, saveLayout, cleanLayout } from '../widgets/store.js';
 import { createWidgetCard } from '../widgets/registry.js';
 import { DEFAULT_LAYOUTS } from '../data/defaults.js';
+import { visibleLayout } from '../data/bots.js';
 
 const ROW_PX = 64; // height of one row on the growing canvases (matches the Overview tab)
 
@@ -15,7 +16,7 @@ export async function openLayoutEditor({ store, ctx, profile: startProfile = 'wa
   const profiles = Object.keys(PROFILES);
   const original = {};
   const working = {};
-  await Promise.all(profiles.map(async (p) => { original[p] = await loadLayout(store, p); working[p] = original[p].map((o) => ({ ...o })); }));
+  await Promise.all(profiles.map(async (p) => { original[p] = visibleLayout(await loadLayout(store, p), ctx.showBots); working[p] = original[p].map((o) => ({ ...o })); }));
 
   let profile = profiles.includes(startProfile) ? startProfile : 'wallpaper';
   let selected = null;
@@ -130,7 +131,7 @@ export async function openLayoutEditor({ store, ctx, profile: startProfile = 'wa
 
   function renderList() {
     const placed = new Set(layout().map((o) => o.id));
-    replace(list, WIDGET_IDS.filter(id=>profile!=='wallpaper'||!WIDGET_DEFS[id].appOnly).map((id) => h('li', {},
+    replace(list, WIDGET_IDS.filter(id=>id!=='bots'||ctx.showBots).filter(id=>profile!=='wallpaper'||!WIDGET_DEFS[id].appOnly).map((id) => h('li', {},
       h('button', { class: 'ed-widget-name'+(placed.has(id)?'':' dim'),type:'button',onclick:()=>{if(!placed.has(id)){addWidget(id);return;}selected=id;sync();items.get(id)?.el.scrollIntoView({block:'nearest',inline:'nearest'});}}, WIDGET_DEFS[id].title),
       placed.has(id)
         ? h('button', { class: 'btn small ghost', type: 'button', 'aria-label': `Remove ${WIDGET_DEFS[id].title}`, onclick: () => removeWidget(id) }, 'Remove')
@@ -274,7 +275,7 @@ export async function openLayoutEditor({ store, ctx, profile: startProfile = 'wa
   }
 
   function reset() {
-    remember(cleanLayout(DEFAULT_LAYOUTS[profile],profile));
+    remember(visibleLayout(cleanLayout(DEFAULT_LAYOUTS[profile],profile),ctx.showBots));
     selected = null;
     sync();
     announce('Layout reset to the default');

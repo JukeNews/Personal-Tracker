@@ -74,7 +74,7 @@ function start() {
   }
 
   function drawLayout(snapshot) {
-    const layout = cleanLayout(snapshot.layout, 'wallpaper');
+    const layout = cleanLayout(snapshot.layout, 'wallpaper').filter(row => row.id !== 'bots');
     const use = layout.length ? layout : cleanLayout(DEFAULT_LAYOUTS.wallpaper, 'wallpaper');
     const key = JSON.stringify([use, session.ctx.showPlaces]); // the privacy switch changes what widgets draw
     if (session.layoutKey === key) return;

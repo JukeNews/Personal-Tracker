@@ -175,6 +175,18 @@ __define("js/data/bots.js", function (__require, __exports) {
 "use strict";
 
 const PINNED_BOT_IDS = ['voltaire', 'kemonito'];
+async function showOwnerBots(ctx) {
+if (ctx.mode !== 'cloud' || !ctx.accountId || !globalThis.crypto?.subtle) return false;
+const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ctx.accountId));
+return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('') ===
+'7dbc20ee27e2112e983eb714f7144a34a86ebc4b0eadb0f2a4d28555c7ea03b0';
+}
+function visibleLayout(rows, showBots) {
+if (showBots || !rows.some(r => r.id === 'bots')) return rows;
+const rest = rows.filter(r => r.id !== 'bots');
+const top = Math.min(...rest.map(r => r.y));
+return rest.map(r => ({...r, y:r.y-top}));
+}
 const TRACKED_BOTS = [
 { id: 'voltaire', name: 'Voltaire', kind: 'WhatsApp', host: 'Termux' },
 { id: 'kemonito', name: 'Kemonito', kind: 'Discord', host: 'Termux' },
@@ -187,7 +199,7 @@ return index < 0 ? PINNED_BOT_IDS.length : index;
 };
 return rows.slice().sort((a, b) => rank(a.id) - rank(b.id) || String(a.name || a.id).localeCompare(String(b.name || b.id)));
 }
-Object.assign(__exports, { PINNED_BOT_IDS, TRACKED_BOTS, orderedBots });
+Object.assign(__exports, { PINNED_BOT_IDS, showOwnerBots, visibleLayout, TRACKED_BOTS, orderedBots });
 });
 __define("js/data/cover-storage.js", function (__require, __exports) {
 "use strict";
@@ -4384,7 +4396,7 @@ document.removeEventListener('visibilitychange', session.onVisibility);
 session = null;
 }
 function drawLayout(snapshot) {
-const layout = cleanLayout(snapshot.layout, 'wallpaper');
+const layout = cleanLayout(snapshot.layout, 'wallpaper').filter(row => row.id !== 'bots');
 const use = layout.length ? layout : cleanLayout(DEFAULT_LAYOUTS.wallpaper, 'wallpaper');
 const key = JSON.stringify([use, session.ctx.showPlaces]); // the privacy switch changes what widgets draw
 if (session.layoutKey === key) return;
@@ -6180,7 +6192,7 @@ sky:      { title:'Sky events', minW:3,minH:2,defaultW:4,defaultH:3, route:'mud'
 recent:   { title: 'Recently played', minW:3, minH:2, defaultW:4, defaultH:3, route:'library' },
 games:    { title: 'Currently playing', minW: 3, minH: 2, defaultW: 4, defaultH: 3, route: 'library' },
 phrase:   { title: 'Phrase of the day',     minW: 4, minH: 3, defaultW: 8, defaultH: 4, route: null },
-bots:     { title: 'Bots',                  minW: 3, minH: 2, defaultW: 12, defaultH: 3, route: null },
+bots:     { title: 'Bots',                  minW: 3, minH: 2, defaultW: 12, defaultH: 3, route: null, appOnly:true },
 };
 const WIDGET_IDS = Object.keys(WIDGET_DEFS);
 const PROFILES = {
