@@ -868,14 +868,26 @@ if(mode==='cloud'){
 // ---- service worker (offline + installable) -------------------------------------------------
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').then((reg) => {
-    reg.addEventListener('updatefound', () => {
+    const offer = (worker) => {
+      if (!worker || !navigator.serviceWorker.controller) return;
+      toast('A new version is ready', { action: { label: 'Update and reload', onClick: () => {
+        if (worker.state !== 'installed') return;
+        navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+        worker.postMessage({ type: 'approve-update' });
+      } } });
+    };
+    offer(reg.waiting);
+    const observe = () => {
       const worker = reg.installing;
       worker?.addEventListener('statechange', () => {
         if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-          toast('A new version is ready', { action: { label: 'Reload', onClick: () => location.reload() } });
+          offer(worker);
         }
       });
-    });
+    };
+    observe();
+    reg.addEventListener('updatefound', observe);
+    setInterval(() => reg.update().catch(() => {}), 86400000);
   }).catch((err) => console.warn('Service worker not registered:', err));
 }
 

@@ -75,3 +75,20 @@ If you find my open-source tools and projects useful, you can support ongoing de
 - `supabase/`: database policies and optional server functions.
 - `wallpaper/`: generated desktop companion; `scripts/`: build tools.
 - `tests/`: unit, browser and security regression checks.
+
+
+## Optional automatic update checks
+
+The installed web app offers Update and reload when an update is waiting. The browser may also activate a waiting worker after all app tabs close.
+
+Run `python -I update_check.py --watch` in a terminal with Python 3.10 or newer.
+It checks GitHub immediately and every 24 hours while open. Stop with Ctrl+C.
+Use `python -I update_check.py --check` for one read-only check.
+The companion runs separately so using the app does not start this network check.
+
+In a Git checkout, review the displayed comparison before typing `yes`.
+Only a clean main branch can fast-forward to the exact commit you approved.
+Rebuild or restart after updating. No dependencies are installed automatically.
+In a downloaded copy, or with `--release`, only stable numeric releases are offered.
+Approval opens the official release page. Choose and install the appropriate package there.
+No response means no installation. The checker never asks for account details.

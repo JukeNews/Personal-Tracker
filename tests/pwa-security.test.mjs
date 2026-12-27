@@ -220,7 +220,7 @@ test('offline reuse is restricted to previously verified matching account',()=>{
 
 const source = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 
-function serviceWorker({ cacheAdd = async () => {} } = {}) {
+function serviceWorker({ active = false, cacheAdd = async () => {} } = {}) {
   const handlers = new Map();
   const removed = [];
   const current = source.match(/const VERSION = '([^']+)'/)?.[1];
@@ -232,6 +232,7 @@ function serviceWorker({ cacheAdd = async () => {} } = {}) {
     self: {
       addEventListener: (name, fn) => handlers.set(name, fn),
       clients: { claim: async () => { claimed = true; } },
+      registration: { active },
       skipWaiting: async () => { skipped = true; },
     },
     caches: {
@@ -243,14 +244,22 @@ function serviceWorker({ cacheAdd = async () => {} } = {}) {
     console,
   };
   vm.runInNewContext(source, context, { filename: 'sw.js' });
-  const invoke = async (name) => {
+  const invoke = async (name, data) => {
     let pending;
-    handlers.get(name)({ waitUntil(promise) { pending = promise; } });
+    handlers.get(name)({ data, waitUntil(promise) { pending = promise; } });
     assert.ok(pending, name + ' must wait for asynchronous lifecycle work');
     return pending;
   };
   return { invoke, removed, skipped: () => skipped, claimed: () => claimed };
 }
+
+test('an active tracker waits for explicit approval before forcing activation', async () => {
+  const sw = serviceWorker({ active: true });
+  await sw.invoke('install');
+  assert.equal(sw.skipped(), false);
+  await sw.invoke('message', { type: 'approve-update' });
+  assert.equal(sw.skipped(), true);
+});
 
 test('activation only removes obsolete tracker caches, not other apps on the same origin', async () => {
   const sw = serviceWorker();

@@ -3,7 +3,7 @@
 //  - Fonts and the Supabase script (CDN) are cached the same way.
 //  - Requests to Supabase itself are never touched (sync handles those).
 // Bump VERSION whenever you deploy, so installed copies notice the update.
-const VERSION = 'v227';
+const VERSION = 'v228';
 const SHELL = `tracker-shell-${VERSION}`;
 const RUNTIME = `tracker-runtime-${VERSION}`;
 const DEPS = `tracker-deps-${VERSION}`;
@@ -142,6 +142,10 @@ const OPTIONAL = ['./config.js'];
 const RUNTIME_ENTRY_LIMIT=96;
 const CDN_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'images.launchbox-app.com', 'media.gamestop.com', 'www.cdiscount.com', 'powerupgaming.ca', 'i5.walmartimages.com', 'media.senscritique.com', 'image.jeuxvideo.com', 'static.wikia.nocookie.net', 'cdn.akamai.steamstatic.com', 'images.weserv.nl', 'theretrogames.com']);
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'approve-update') event.waitUntil(self.skipWaiting());
+});
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
@@ -149,7 +153,7 @@ self.addEventListener('install', (event) => {
     // A failed install leaves the previous working service worker active.
     await Promise.all(PRECACHE.map((url) => cache.add(new Request(url, { cache: 'reload' }))));
     await Promise.all(OPTIONAL.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})));
-    await self.skipWaiting();
+    if (!self.registration?.active) await self.skipWaiting();
   })());
 });
 
