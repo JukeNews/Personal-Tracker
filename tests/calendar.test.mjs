@@ -132,6 +132,13 @@ test('day lists: all-day first, then by time; deleted events are ignored', () =>
 const wrap = (...events) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${events.join('\r\n')}\r\nEND:VCALENDAR\r\n`;
 const vevent = (...lines) => ['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n');
 
+test('ics: alarm metadata cannot replace event fields', () => {
+  const { events } = parseIcs(wrap(vevent('DTSTART:20261012T120000Z', 'BEGIN:VALARM',
+    'DESCRIPTION:Reminder', 'SUMMARY:Alarm', 'END:VALARM', 'SUMMARY:Meeting')));
+  assert.equal(events[0].title, 'Meeting');
+  assert.equal(events[0].notes, null);
+});
+
 test('ics: dates in every flavour', () => {
   assert.equal(parseIcsDate('20261012', { VALUE: 'DATE' }).date.toISOString(), '2026-10-12T00:00:00.000Z');
   assert.equal(parseIcsDate('20261012', { VALUE: 'DATE' }).allDay, true);

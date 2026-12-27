@@ -163,6 +163,15 @@ export function createSync({ adapter, remote, emit, clock, autoKick = true, seri
 
   async function pull() {
     const touched = new Set(), ids = new Set();
+    try {
+      await pullTables(touched, ids);
+    } finally {
+      // Applied rows survive a later error and may not be sent again.
+      if (touched.size) emit({ type: 'change', tables: [...touched], ids: [...ids], source: 'sync' });
+    }
+  }
+
+  async function pullTables(touched, ids) {
     for (const table of TABLE_NAMES) {
       const meta = await adapter.get('meta', `cursor:${table}`);
       let cursor = meta?.value ?? null;
@@ -187,7 +196,6 @@ export function createSync({ adapter, remote, emit, clock, autoKick = true, seri
       if (!exhausted) throw new Error('Sync page limit reached for ' + table + '; retry after reducing the dataset.');
       if (cursor && cursor !== meta?.value) await adapter.put('meta', { key: `cursor:${table}`, value: cursor });
     }
-    if (touched.size) emit({ type: 'change', tables: [...touched], ids: [...ids], source: 'sync' });
   }
 
   // ---- orchestration ------------------------------------------------------

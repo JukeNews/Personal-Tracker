@@ -174,6 +174,25 @@ const localStore = () =>
 
 // ---- store -----------------------------------------------------------------
 
+test('sync: notify committed rows even if a later table fails', async () => {
+  const remote = createFakeRemote();
+  const source = device(remote, '2026-01-01T00:00:00Z');
+  const dest = device(remote, '2026-01-02T00:00:00Z');
+  const row = await source.upsert('categories', {name: 'Tools'});
+  await source.sync.syncNow();
+  const changes = [];
+  dest.subscribe(event => { if (event.type === 'change') changes.push(event); });
+  const pull = remote.pull.bind(remote);
+  remote.pull = (table, ...args) => {
+    if (table !== 'categories') throw new Error('Failed to fetch');
+    return pull(table, ...args);
+  };
+  await dest.sync.syncNow();
+  assert.equal((await dest.get('categories', row.id)).name, 'Tools');
+  assert.equal(changes.length, 1);
+  assert.ok(changes[0].ids.includes(row.id));
+});
+
 test('store: create, update, soft delete, restore', async () => {
   const s = localStore();
   const item = await s.upsert('items', { name: '  Hammer ', quantity: 2 });

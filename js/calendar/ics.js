@@ -63,9 +63,15 @@ export function parseIcs(text) {
   const events = [];
   const report = { skipped: 0, simplified: 0 };
   let cur = null;
+  let nested = 0;
   for (const raw of unfold(text)) {
     const line = raw.trim();
-    if (line === 'BEGIN:VEVENT') { cur = {}; continue; }
+    if (line === 'BEGIN:VEVENT') { cur = {}; nested = 0; continue; }
+    if (cur && line.startsWith('BEGIN:')) { nested++; continue; }
+    if (nested && line !== 'END:VEVENT') {
+      if (line.startsWith('END:')) nested--;
+      continue;
+    }
     if (line === 'END:VEVENT') {
       if (cur) {
         const ev = finish(cur, report);
