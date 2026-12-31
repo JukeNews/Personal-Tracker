@@ -4,9 +4,12 @@
 //   supabase functions deploy pixel-icon-ai --no-verify-jwt
 // Auth is validated inside this function because it may run with verify-jwt disabled.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-const headers = { 'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Headers':'authorization, apikey, content-type', 'Access-Control-Allow-Methods':'POST, OPTIONS' };
+const allowedOrigin = Deno.env.get('ALLOWED_ORIGIN') || '*';
+const headers = { 'Access-Control-Allow-Origin': allowedOrigin, 'Access-Control-Allow-Headers':'authorization, apikey, content-type', 'Access-Control-Allow-Methods':'POST, OPTIONS', 'Vary':'Origin' };
 const reply = (code:number, msg:string) => new Response(msg, {status:code,headers:{...headers,'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-const attempts=new Map<string,{used:number,expires:number}>(); // best-effort per-worker budget, not durable
+// Per-worker hourly + daily caps (pair with a hard monthly spend limit in OpenAI billing settings).
+const hourlyAttempts=new Map<string,{used:number,expires:number}>();
+const dailyAttempts=new Map<string,{used:number,expires:number}>();
 Deno.serve(async request=>{
  if(request.method==='OPTIONS')return new Response('ok',{headers});
  if(request.method!=='POST')return reply(405,'POST required');
@@ -20,9 +23,14 @@ Deno.serve(async request=>{
  const key=Deno.env.get('OPENAI_API_KEY');if(!key)return reply(503,'OPENAI_API_KEY is not configured on the server.');
  let description='';try{const body=await request.json();description=String(body?.description||'').trim().slice(0,300);}catch{}
  if(description.length<2)return reply(400,'Provide a description.');
- const now=Date.now();const bucket=attempts.get(data.user.id);
- if(bucket&&bucket.expires>now&&bucket.used>=5)return reply(429,'AI icon budget reached; try again later.');
- attempts.set(data.user.id,bucket&&bucket.expires>now?{used:bucket.used+1,expires:bucket.expires}:{used:1,expires:now+3600_000});
+ const now=Date.now();
+ const hourBucket=hourlyAttempts.get(data.user.id);
+ if(hourBucket&&hourBucket.expires>now&&hourBucket.used>=5)return reply(429,'AI icon hourly budget reached; try again later.');
+ const dayBucket=dailyAttempts.get(data.user.id);
+ if(dayBucket&&dayBucket.expires>now&&dayBucket.used>=20)return reply(429,'AI icon daily budget reached; try again tomorrow.');
+ hourlyAttempts.set(data.user.id,hourBucket&&hourBucket.expires>now?{used:hourBucket.used+1,expires:hourBucket.expires}:{used:1,expires:now+3600_000});
+ dailyAttempts.set(data.user.id,dayBucket&&dayBucket.expires>now?{used:dayBucket.used+1,expires:dayBucket.expires}:{used:1,expires:now+86400_000});
+ console.info(JSON.stringify({event:'pixel_icon_ai_request',user:data.user.id,desc_len:description.length,ts:new Date(now).toISOString()}));
  try{
   const response=await fetch('https://api.openai.com/v1/images/generations',{
    method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},

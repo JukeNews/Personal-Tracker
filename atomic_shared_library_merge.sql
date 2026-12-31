@@ -69,7 +69,8 @@ begin
   select value,updated_at into v_current,v_current_updated_at
   from public.settings where user_id=v_uid and key=p_key for update;
 
-  v_prefer_incoming := p_client_updated_at is not null and p_client_updated_at>=v_current_updated_at;
+  v_prefer_incoming := p_client_updated_at is not null
+    and least(p_client_updated_at, now() + interval '1 minute') >= v_current_updated_at;
   if v_prefer_incoming then v_merged:=coalesce(v_current,'{}'::jsonb)||p_value;
   else v_merged:=p_value||coalesce(v_current,'{}'::jsonb); end if;
 

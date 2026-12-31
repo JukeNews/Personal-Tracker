@@ -949,7 +949,7 @@ test('upload validates size, extension, path traversal and protects identity',()
  assert.throws(()=>backupPath('../x','game-id-123','file-id-456','zip'),/Invalid backup path/);
  assert.match(backupPath('user-12345','game-12345','uuid-12345','zip'),/^user-12345\//);
  const sql=fs.readFileSync(new URL('../supabase/schema.sql',import.meta.url),'utf8');
- assert.match(sql,/public\s*,\s*file_size_limit/);assert.match(sql,/false, 52428800/);
+ assert.match(sql,/public\s*,\s*file_size_limit\s*,\s*allowed_mime_types/);assert.match(sql,/false, 26214400/);
  assert.match(sql,/for select to authenticated/);assert.match(sql,/for insert to authenticated/);assert.match(sql,/for delete to authenticated/);
  assert.match(sql,/storage\.foldername\(name\).*auth\.uid\(\)/s);
 });

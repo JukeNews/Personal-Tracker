@@ -784,8 +784,8 @@ export function createMediaLibraryView({store,backups=null,music=null,audioPlaye
       'Enter a rating from 0 to 10 in steps of 0.1.';return;
    }
    let image=coverUrl.value.trim()||row?.cover||'';
-   if(image&&!/^https:\/\//.test(image)&&!image.startsWith('data:image/')){
-    error.textContent='HTTPS required';return;
+   if(image&&!/^https:\/\//.test(image)&&!/^data:image\/(?:png|jpeg|webp|gif|avif);base64,/i.test(image)){
+    error.textContent='HTTPS or raster image data URL required';return;
    }
    saveButton.disabled=true;
    if(interiorUpload)interiorUpload.disabled=true;

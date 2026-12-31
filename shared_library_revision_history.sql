@@ -15,15 +15,27 @@ drop policy if exists library_revisions_owner_select on private.library_revision
 create policy library_revisions_owner_select on private.library_revisions
   for select to authenticated using ((select auth.uid()) = user_id);
 drop policy if exists library_revisions_owner_insert on private.library_revisions;
-create policy library_revisions_owner_insert on private.library_revisions
-  for insert to authenticated with check ((select auth.uid()) = user_id);
 
+do $rev_owner_policy$
+begin
+  if to_regprocedure('public.tracker_account_allowed()') is not null then
+    drop policy if exists tracker_private_owner on private.library_revisions;
+    create policy tracker_private_owner on private.library_revisions
+      as restrictive for all to authenticated
+      using ((select public.tracker_account_allowed()))
+      with check ((select public.tracker_account_allowed()));
+  end if;
+end
+$rev_owner_policy$;
+
+revoke all on schema private from public, anon, authenticated;
+revoke all on table private.library_revisions from public, anon, authenticated;
 grant usage on schema private to authenticated;
-grant select, insert on private.library_revisions to authenticated;
+grant select on private.library_revisions to authenticated;
 
 create or replace function public.capture_shared_library_revision()
 returns trigger language plpgsql security definer
-set search_path = '' as $
+set search_path = '' as $$
 begin
   if old.key in ('game_library_v1','other_media_library_v1')
      and old.value is distinct from new.value then
@@ -32,7 +44,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 revoke all on function public.capture_shared_library_revision() from public, anon, authenticated;
 
 drop trigger if exists capture_shared_library_revision on public.settings;
