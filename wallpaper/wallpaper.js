@@ -214,7 +214,7 @@ if(!match||match[1].length%4!==0)return false;
 const bytes=match[1].length*3/4-(match[1].endsWith('==')?2:match[1].endsWith('=')?1:0);
 return bytes>0&&bytes<=MEDIA_COVER_MAX_BYTES;
 }
-const legacyCover=value=>typeof value==='string'&&(/^(https:\/\/|data:image\/)/i.test(value))?value:'';
+const legacyCover=value=>typeof value==='string'&&(/^(https:\/\/|data:image\/(?:png|jpeg|webp|gif|avif);base64,)/i.test(value))?value:'';
 function createCoverStorage(store){
 const cache=new Map();
 const refOf=row=>isRef(row?.coverRef)?row.coverRef:null;

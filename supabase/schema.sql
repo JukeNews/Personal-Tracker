@@ -408,9 +408,13 @@ create policy "item photos owner delete" on storage.objects
   using (bucket_id = 'item-photos'
          and (storage.foldername(name))[1] = (select auth.uid())::text);
 
-insert into storage.buckets (id, name, public, file_size_limit)
-values ('game-backups', 'game-backups', false, 52428800)
-on conflict (id) do update set public = false, file_size_limit = 52428800;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('game-backups', 'game-backups', false, 26214400,
+        array['application/octet-stream']::text[])
+on conflict (id) do update
+  set public             = false,
+      file_size_limit    = 26214400,
+      allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "game backups owner read" on storage.objects;
 create policy "game backups owner read" on storage.objects
@@ -534,6 +538,10 @@ begin
   if v_user is null then
     raise exception 'Sign in first' using errcode = '28000';
   end if;
+  if to_regprocedure('public.tracker_account_allowed()') is not null
+     and not public.tracker_account_allowed() then
+    raise exception 'Owner authorization required' using errcode = '42501';
+  end if;
   select show_places, created_at into v_row from public.wallpaper_access where user_id = v_user;
   if not found then
     return jsonb_build_object('exists', false);
@@ -593,6 +601,17 @@ begin
 
   if v_user is null then
     raise exception 'Invalid wallpaper key' using errcode = '28000';
+  end if;
+
+  if to_regclass('public.tracker_owner') is not null then
+    declare v_is_owner boolean := false;
+    begin
+      execute 'select exists (select 1 from public.tracker_owner where user_id = $1)'
+        into v_is_owner using v_user;
+      if not v_is_owner then
+        raise exception 'Invalid wallpaper key' using errcode = '28000';
+      end if;
+    end;
   end if;
 
   return jsonb_build_object(
@@ -699,6 +718,20 @@ BEGIN
          WITH CHECK ((SELECT public.tracker_account_allowed()))', table_name);
     END IF;
   END LOOP;
+
+  IF to_regclass('private.library_revisions') IS NOT NULL THEN
+    SELECT permissive, cmd, qual, with_check INTO existing
+      FROM pg_policies
+      WHERE schemaname = 'private'
+        AND tablename = 'library_revisions' AND policyname = 'tracker_private_owner';
+    IF NOT FOUND THEN
+      EXECUTE
+        'CREATE POLICY tracker_private_owner ON private.library_revisions AS RESTRICTIVE
+         FOR ALL TO authenticated
+         USING ((SELECT public.tracker_account_allowed()))
+         WITH CHECK ((SELECT public.tracker_account_allowed()))';
+    END IF;
+  END IF;
 END
 $owner_policies$;
 
