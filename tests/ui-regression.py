@@ -1129,9 +1129,9 @@ for width,height in [(390,844),(1280,900)]:
         });""")
         memory_page.route("**/config.js",lambda route: route.fulfill(status=200,content_type="text/javascript",body="export const CONFIG=null;"))
         memory_page.goto(BASE,wait_until="domcontentloaded")
-        memory_page.locator(".pill").wait_for(timeout=25000)
-        assert "Temporary session" in memory_page.locator(".pill").inner_text(),"Volatile storage was not reported"
-        memory_page.locator(".pill").click()
+        memory_page.locator(".pill.s-error:not(.visual-style-pill)").wait_for(timeout=25000)
+        assert "Temporary session" in memory_page.locator(".pill.s-error:not(.visual-style-pill)").inner_text(),"Volatile storage was not reported"
+        memory_page.locator(".pill.s-error:not(.visual-style-pill)").click()
         memory_page.locator("dialog.sheet[open]").wait_for(timeout=5000)
         assert "Download backup" in memory_page.locator("dialog.sheet[open]").inner_text()
         memory_page.close()
