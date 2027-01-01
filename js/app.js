@@ -8,6 +8,7 @@ import { createPhotos } from './photos.js';
 import { h, toast, openSheet, replace, confirmDialog } from './ui/dom.js';
 import { glyphSvg, weatherGlyph, weatherIconSvg, navGlyphSvg, packAppearance, PACK_SHAPES, PACK_COLORS } from './ui/pixel-icon.js';
 import { normalizeIconStyle, currentIconStyle, kubaiIconSvg, installKubaiMotion } from './ui/kubai-icons.js';
+import { GRADIENT_ARCHIVE_PRESETS, normalizeVisualStyle, nextVisualStyle, visualStyleLabel, gradientForPreset } from './ui/visual-themes.js';
 import { createMudView } from './ui/mud.js';
 import { createCalendarView } from './ui/calendar.js';
 import { createWeatherService } from './weather/service.js';
@@ -124,6 +125,15 @@ async function applyDisplay() {
   document.documentElement.classList.toggle('scanlines', Boolean(ui?.scanlines));
   const valid = s => /^#[0-9a-fA-F]{6}$/.test(s || '');
   document.documentElement.dataset.theme = ui?.theme_preset || 'classic';
+  document.documentElement.dataset.visualStyle = normalizeVisualStyle(ui?.visual_style);
+  const themeGrad = gradientForPreset(ui?.theme_preset);
+  if (themeGrad) {
+    document.documentElement.dataset.gradientTheme = 'true';
+    document.documentElement.style.setProperty('--theme-gradient', themeGrad);
+  } else {
+    delete document.documentElement.dataset.gradientTheme;
+    document.documentElement.style.removeProperty('--theme-gradient');
+  }
   document.documentElement.dataset.layoutWidth = ui?.layout_width || 'adaptive';
   const accent=valid(ui?.accent_color)?ui.accent_color:'#43b9ad';
   document.documentElement.style.setProperty('--accent',accent);
@@ -670,6 +680,8 @@ function quickCommands() {
     { type: tr('Action', 'Acción'), title: tr('Switch language', 'Cambiar idioma'), detail: 'english spanish idioma', run: () => { try { localStorage.setItem('tracker-language', es ? 'en' : 'es'); } catch { toast(t('Could not save device preference')); return; } location.reload(); } },
     { type: tr('Action', 'Acción'), title: tr('Open Settings', 'Abrir Configuración'), detail: 'theme palette backup sync preferences', run: () => openSettings({ ctx: { ...ctx, photos, gameBackups, cloudMusic }, syncStatus, weather, feed, proxySuggestion }) },
     { type: tr('Action', 'Acción'), title: tr('Toggle Scanlines', 'Alternar líneas retro'), detail: 'crt display visual', run: async () => { const cur = await store.getSetting('ui') || {}; await store.setSetting('ui', { ...cur, scanlines: !cur.scanlines }); window.dispatchEvent(new Event('tracker-theme-refresh')); } },
+    { type: tr('Action', 'Acción'), title: tr('Cycle Art Style (Voxel / ASCII / Glitch / Dots)', 'Cambiar estilo visual (Vóxel / ASCII / Glitch / Puntos)'), detail: 'art style visual ascii glitch terminal voxel dots', run: async () => { const cur = await store.getSetting('ui') || {}; const next = nextVisualStyle(cur.visual_style); await store.setSetting('ui', { ...cur, visual_style: next }); window.dispatchEvent(new Event('tracker-theme-refresh')); toast(visualStyleLabel(next)); } },
+    { type: tr('Action', 'Acción'), title: tr('Cycle Gradient Theme', 'Cambiar tema degradado'), detail: 'gradient archive theme venom hot silk riptide neon layers', run: async () => { const cur = await store.getSetting('ui') || {}; const keys = Object.keys(GRADIENT_ARCHIVE_PRESETS); const idx = keys.indexOf(cur.theme_preset); const id = keys[(idx + 1) % keys.length]; const p = GRADIENT_ARCHIVE_PRESETS[id]; await store.setSetting('ui', { ...cur, accent_color: p.accent_color, background_color: p.background_color, panel_color: p.panel_color, panel_secondary_color: p.panel_secondary_color, text_color: p.text_color, muted_color: p.muted_color, border_color: p.border_color, theme_preset: id }); window.dispatchEvent(new Event('tracker-theme-refresh')); toast(p.name); } },
     { type: tr('Action', 'Acción'), title: tr('Sync Now', 'Sincronizar ahora'), detail: 'cloud refresh upload', run: () => showSyncInfo() },
   ];
 }
@@ -786,11 +798,28 @@ document.addEventListener('keydown',e=>{
   }
 });
 try { localStorage.removeItem('tracker-privacy-display-v1'); } catch {}
+const styleTogglePill = h('button', {
+  class: 'pill visual-style-pill',
+  type: 'button',
+  title: locale().startsWith('es') ? 'Cambiar estilo visual (Vóxel / ASCII / Glitch / Puntos)' : 'Cycle art style (Voxel / ASCII / Glitch / Dots)',
+  'aria-label': locale().startsWith('es') ? 'Estilo visual' : 'Visual art style',
+  onclick: async () => {
+    const cur = await store.getSetting('ui') || {};
+    const next = nextVisualStyle(cur.visual_style);
+    await store.setSetting('ui', { ...cur, visual_style: next });
+    window.dispatchEvent(new Event('tracker-theme-refresh'));
+  },
+}, visualStyleLabel(document.documentElement.dataset.visualStyle));
+const syncStylePill = () => {
+  styleTogglePill.textContent = visualStyleLabel(document.documentElement.dataset.visualStyle);
+};
+window.addEventListener('tracker-theme-refresh', () => { setTimeout(syncStylePill, 0); });
+
 const header = h('header', { class: 'top' },
   h('span', { class: 'brand' },
     h('span', { class: 'brand-glyph' }, h('img', { class: 'brand-emblem', src: './icons/icon-192.png', width: 26, height: 26, alt: '', decoding: 'async', onerror: (e) => { e.currentTarget.parentElement.innerHTML = glyphSvg('pack'); } })),
     h('span', { class: 'brand-name' }, 'Personal Tracker')),
-  searchWrap, captureButton, h('span', { class: 'spacer' }), skyBadge, pill,
+  searchWrap, captureButton, h('span', { class: 'spacer' }), styleTogglePill, skyBadge, pill,
   h('button', { class: 'btn small ghost gear', type: 'button', 'aria-label': 'Settings',
     onclick: () => openSettings({ ctx: {...ctx, photos, gameBackups, cloudMusic}, syncStatus, weather, feed, proxySuggestion }) }, h('span', { class: 'gear-icon', html: navGlyphSvg('gear') })));
 

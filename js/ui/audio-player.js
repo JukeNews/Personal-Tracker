@@ -1,6 +1,7 @@
 // Music player: private cloud songs stream without browser persistence; older local tracks remain available.
 // Radio history and player preferences stay on the device.
 import { h, replace, toast, confirmDialog } from './dom.js';
+import { createAudioVisualizer } from './audio-visualizer.js';
 import { language } from './language.js';
 import { uuid } from '../data/util.js';
 import { WIDGET_DEFS } from '../widgets/defs.js';
@@ -186,8 +187,9 @@ export function createAudioPlayer({store,cloudMusic=null}){
  const libraryToggle=h('button',{class:'btn small ghost audio-library-toggle',type:'button','aria-expanded':String(libraryOpen),onclick:()=>{libraryOpen=!libraryOpen;prefs.libraryOpen=libraryOpen;savePrefs();syncLibrary();}},tr('Library','Biblioteca'));
  const libraryDetails=h('div',{class:'audio-library-details'},h('div',{class:'inline-actions'},musicTab,radioTab),library);
  function syncLibrary(){libraryDetails.hidden=!libraryOpen;panel.classList.toggle('audio-compact',!libraryOpen);libraryToggle.setAttribute('aria-expanded',String(libraryOpen));}
+ const visualizer=createAudioVisualizer(audio);
  heading.append(h('strong',{},'♫ ',tr('Audio player','Reproductor')),libraryToggle,dockButton,minimize);
- body.append(h('div',{class:'audio-now'},title,h('span',{class:'audio-equalizer','aria-hidden':'true'},...Array.from({length:5},()=>h('i',{})))),h('div',{class:'audio-transport'},previous,playback,next,volume),h('div',{class:'audio-timeline'},progress,timeLabel),libraryDetails,status);
+ body.append(h('div',{class:'audio-now'},title,h('span',{class:'audio-equalizer','aria-hidden':'true'},...Array.from({length:5},()=>h('i',{})))),visualizer.el,h('div',{class:'audio-transport'},previous,playback,next,volume),h('div',{class:'audio-timeline'},progress,timeLabel),libraryDetails,status);
  panel.append(heading,body);syncLibrary();
  function place(){
   if(dockHost){if(panel.parentNode!==dockHost)dockHost.append(panel);floating.hidden=true;minimize.hidden=true;dockButton.textContent=tr('Float','Flotante');return;}
