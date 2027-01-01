@@ -1,6 +1,7 @@
 // Settings sheet: account, sync, rarity meanings, categories, display, backup.
 import { h, replace, toast, openSheet, confirmDialog, promptDialog } from './dom.js';
 import { normalizeIconStyle, kubaiIconSvg } from './kubai-icons.js';
+import { GRADIENT_ARCHIVE_PRESETS, VISUAL_STYLES, normalizeVisualStyle } from './visual-themes.js';
 import { navGlyphSvg } from './pixel-icon.js';
 import { language, t, categoryLabel } from './language.js';
 import {NAV_ROUTES,orderedNavRoutes,readNavOrder} from './navigation.js';
@@ -312,8 +313,14 @@ export async function openSettings({ ctx, syncStatus, weather, feed, proxySugges
     h('option',{value:'stack',selected:ui?.sprite_style!=='flat'},language()==='es'?'Objetos pixelados con volumen':'Layered pixel-art objects'),
     h('option',{value:'flat',selected:ui?.sprite_style==='flat'},language()==='es'?'Iconos clásicos planos':'Classic flat icons')
   ]);
+  const visualStyle = h('select', { id: 'st-visual-style', 'aria-label': language() === 'es' ? 'Estilo visual de interfaz' : 'Interface art style', onchange: async (e) => {
+    const value = normalizeVisualStyle(e.target.value);
+    await store.setSetting('ui', { ...(await store.getSetting('ui')), visual_style: value });
+    window.dispatchEvent(new Event('tracker-theme-refresh'));
+  } }, VISUAL_STYLES.map((s) => h('option', { value: s.id, selected: normalizeVisualStyle(ui?.visual_style) === s.id }, language() === 'es' ? s.es : s.en)));
   const lessMotion = h('input',{type:'checkbox',checked:Boolean(ui?.reduce_animations),onchange:async e=>{await store.setSetting('ui',{...(await store.getSetting('ui')),reduce_animations:e.target.checked});window.dispatchEvent(new Event('tracker-theme-refresh'));}});
   const presets = {
+    ...GRADIENT_ARCHIVE_PRESETS,
     sakura: {"name":"Sakura Dusk","accent_color":"#ec9cbb","background_color":"#201522","panel_color":"#302239","panel_secondary_color":"#47304b","text_color":"#ffedf4","muted_color":"#c4a1ba","border_color":"#77546d"},
     arctic: {"name":"Arctic Aurora","accent_color":"#83e3c6","background_color":"#111e2a","panel_color":"#1b3040","panel_secondary_color":"#254454","text_color":"#ecf7fa","muted_color":"#a0c0cc","border_color":"#456c7e"},
     forge: {"name":"Ember Forge","accent_color":"#f59e62","background_color":"#1d1213","panel_color":"#312023","panel_secondary_color":"#482c2a","text_color":"#ffe5c9","muted_color":"#c7a092","border_color":"#80554c"},
@@ -340,12 +347,16 @@ export async function openSettings({ ctx, syncStatus, weather, feed, proxySugges
   async function saveColor(key,value){await store.setSetting('ui',{...(await store.getSetting('ui')),[key]:value,theme_preset:'custom'});window.dispatchEvent(new Event('tracker-theme-refresh'));updateChoices('custom');}
   function updateChoices(selected){for(const b of presetChoices.children)b.setAttribute('aria-pressed',String(b.dataset.preset===selected));}
   for(const [id,preset] of Object.entries(presets)){
+    const swatch = preset.gradient
+      ? h('span',{class:'theme-swatch theme-swatch-gradient',style:`background:${preset.gradient}`})
+      : h('span',{class:'theme-swatch'},[preset.background_color,preset.panel_color,preset.accent_color,preset.text_color].map(color=>h('i',{style:`background:${color}`})));
     const b=h('button',{class:'theme-choice',type:'button','data-preset':id,'aria-pressed':String((ui?.theme_preset||'classic')===id),onclick:async()=>{
-      await store.setSetting('ui',{...(await store.getSetting('ui')),...Object.fromEntries(Object.entries(preset).filter(([key])=>key!=='name')),theme_preset:id});
+      const savedColors=Object.fromEntries(Object.entries(preset).filter(([key])=>!['name','gradient','stops'].includes(key)));
+      await store.setSetting('ui',{...(await store.getSetting('ui')),...savedColors,theme_preset:id});
       accentColor.value=preset.accent_color;
       customColors.forEach((field,i)=>{field.querySelector('input').value=preset[paletteColors[i][1]];});
       window.dispatchEvent(new Event('tracker-theme-refresh'));updateChoices(id);
-    }},preset.name,h('span',{class:'theme-swatch'},[preset.background_color,preset.panel_color,preset.accent_color,preset.text_color].map(color=>h('i',{style:`background:${color}`}))));
+    }},preset.name,swatch);
     presetChoices.append(b);
   }
   // Personal palettes are stored with UI preferences; never require separate files.
@@ -470,6 +481,7 @@ export async function openSettings({ ctx, syncStatus, weather, feed, proxySugges
 
   const display = h('section', { class: 'set-block' },
     h('h3', {}, 'Display'),
+    h('label', { for: 'st-visual-style' }, language() === 'es' ? 'Estilo artístico (Vóxel / ASCII / Glitch / Puntos LED)' : 'Art style (Voxel / ASCII / Glitch / LED Dots)'), visualStyle,
     h('label', {}, t('Theme presets')), presetChoices, presetName, previewBlock, h('h4',{},language()==='es'?'Mis temas':'My saved themes'),savedThemes,saveTheme,
     h('label', {}, 'Desktop layout width'), layoutWidth,skyControls,sectionsControl,
     h('label', {}, 'Accent color'), accentColor,

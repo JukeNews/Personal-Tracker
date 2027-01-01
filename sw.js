@@ -3,7 +3,7 @@
 //  - Fonts and the Supabase script (CDN) are cached the same way.
 //  - Requests to Supabase itself are never touched (sync handles those).
 // Bump VERSION whenever you deploy, so installed copies notice the update.
-const VERSION = 'v229';
+const VERSION = 'v230';
 const SHELL = `tracker-shell-${VERSION}`;
 const RUNTIME = `tracker-runtime-${VERSION}`;
 const DEPS = `tracker-deps-${VERSION}`;
@@ -31,6 +31,8 @@ const PRECACHE = [
   './js/ui/weather-clock.js',
   './js/ui/quick-capture.js',
   './js/ui/audio-player.js',
+  './js/ui/audio-visualizer.js',
+  './js/ui/visual-themes.js',
   './js/audio-cloud.js',
   './js/ui/celestial-map.js',
   './js/ui/celestial-sprites.js',
